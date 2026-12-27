@@ -8,6 +8,17 @@ import electron from 'electron'
 
 const delai = (ms, message) => new Promise((_, non) => setTimeout(() => non(new Error(message)), ms).unref())
 
+// Se connecter pendant le chargement de la page peut bloquer Playwright : on attend qu'elle soit affichée.
+async function pageAffichee(ws) {
+  const liste = `http://${new URL(ws).host}/json`
+  for (const debut = performance.now(); performance.now() - debut < 45_000;) {
+    const pages = await fetch(liste).then((r) => r.json()).catch(() => [])
+    if (pages.some((p) => p.type === 'page' && p.title === 'Pixel Python')) return
+    await new Promise((ok) => setTimeout(ok, 100))
+  }
+  throw new Error('la page ne s’est pas affichée en 45 s')
+}
+
 export async function lancerApp(profil, ...options) {
   const { APP } = process.env
   const args = [...(APP ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profil}`, '--remote-debugging-port=0', ...options]
@@ -25,7 +36,9 @@ export async function lancerApp(profil, ...options) {
   })
   let navigateur, page
   try {
-    navigateur = await chromium.connectOverCDP(await Promise.race([adresse, delai(45_000, 'pas de démarrage en 45 s')]))
+    const ws = await Promise.race([adresse, delai(45_000, 'pas de démarrage en 45 s')])
+    await pageAffichee(ws)
+    navigateur = await chromium.connectOverCDP(ws)
     const contexte = navigateur.contexts()[0]
     page = contexte.pages()[0] ?? (await contexte.waitForEvent('page', { timeout: 20_000 }))
   } catch (e) {

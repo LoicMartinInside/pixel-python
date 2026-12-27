@@ -33,7 +33,7 @@ const lancer = async (code, attendu) => {
   await page.waitForFunction((t) => document.querySelector('.sortie').textContent.includes(t) && !document.querySelector('.stop'), attendu)
 }
 const fermer = async () => {
-  await page.click('[data-fermer]')
+  await page.click('[data-fermer]').catch(() => {}) // la page disparaît parfois avant la fin du clic
   await app.sorti(8000)
 }
 try {
