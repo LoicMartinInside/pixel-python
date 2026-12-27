@@ -3,32 +3,26 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { _electron } from 'playwright-core'
-import electron from 'electron'
+import { lancerApp } from './_lancer.mjs'
 import { niveaux } from '../src/lecons/index.js'
 
-const { APP, CAPTURES } = process.env
+const { CAPTURES } = process.env
 const profil = mkdtempSync(path.join(tmpdir(), 'pixel-'))
 let app, page
 const ouvrir = async (...options) => {
-  app = await _electron.launch({
-    executablePath: APP ?? electron,
-    timeout: 45_000,
-    args: [...(APP ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profil}`, ...options],
-  })
-  page = await app.firstWindow()
+  app = await lancerApp(profil, ...options)
+  page = app.page
   page.setDefaultTimeout(12_000)
   await page.waitForSelector('.carte')
 }
 const verrous = () => page.locator('.niveaux .verrouille').count()
 // Le raccourci est capté par la fenêtre, pas par la page.
-const raccourci = () => app.evaluate(({ BrowserWindow }) => {
+const raccourci = () => app.principal(`
   const wc = BrowserWindow.getAllWindows()[0].webContents
-  wc.sendInputEvent({ type: 'keyDown', keyCode: 'D', modifiers: ['control', 'shift'] })
-  wc.sendInputEvent({ type: 'keyUp', keyCode: 'D', modifiers: ['control', 'shift'] })
-})
+  for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode: 'D', modifiers: ['control', 'shift'] })
+`)
 try {
-  await ouvrir()
+  await ouvrir('--inspect=0')
   assert.equal(await verrous(), 4)
   await page.evaluate(() => localStorage.setItem('pixel-python', JSON.stringify({ reussies: { 'afficher/1': true }, fichiers: { 'a.txt': 'moi' }, codes: { 'afficher/1': 'print("Bonjour")' } })))
   const avant = await page.evaluate(() => localStorage.getItem('pixel-python'))
@@ -52,7 +46,7 @@ try {
   assert.deepEqual(reste, JSON.parse(avant))
   assert.deepEqual([vues, carnet.idees, carnet.mots], [{}, 0, { print: true }])
   console.log('ok - raccourci : aller et retour sans toucher à la progression')
-  await app.close()
+  await app.fermer()
   await ouvrir('--demo')
   assert.equal(await verrous(), 0)
   assert.match(await page.textContent('.compte'), /0 mission sur/)
@@ -61,6 +55,6 @@ try {
   console.error('ÉCHEC', e)
   process.exitCode = 1
 } finally {
-  await app.close().catch(() => {})
-  rmSync(profil, { recursive: true, force: true })
+  await app?.fermer()
+  rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }

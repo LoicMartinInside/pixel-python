@@ -3,20 +3,15 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { _electron } from 'playwright-core'
-import electron from 'electron'
+import { lancerApp } from './_lancer.mjs'
 import { lecons, niveaux } from '../src/lecons/index.js'
 
-const { CAPTURES, APP } = process.env
+const { CAPTURES } = process.env
 const profil = mkdtempSync(path.join(tmpdir(), 'pixel-'))
 const problemes = []
 const ouvrir = async () => {
-  const app = await _electron.launch({
-    executablePath: APP ?? electron,
-    timeout: 45_000,
-    args: [...(APP ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profil}`],
-  })
-  const page = await app.firstWindow()
+  const app = await lancerApp(profil)
+  const page = app.page
   page.setDefaultTimeout(12_000)
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('willReadFrequently') && problemes.push(m.text()))
   page.on('pageerror', (e) => problemes.push(String(e)))
@@ -145,7 +140,7 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.fichiers pre')].some((p) => p.textContent === '11'))
   ok('labyrinthe gagné, record enregistré')
 
-  await app.close()
+  await app.fermer()
   ;[app, page] = await ouvrir()
   await mission('fichiers', 1)
   await contient('.fichiers', 'Lundi\nÉté')
@@ -163,6 +158,6 @@ try {
   console.error('ÉCHEC', e, problemes)
   process.exitCode = 1
 } finally {
-  await app.close().catch(() => {})
-  rmSync(profil, { recursive: true, force: true })
+  await app?.fermer()
+  rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }

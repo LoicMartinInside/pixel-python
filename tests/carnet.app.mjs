@@ -3,20 +3,15 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { _electron } from 'playwright-core'
-import electron from 'electron'
+import { lancerApp } from './_lancer.mjs'
 
-const { APP, CAPTURES } = process.env
+const { CAPTURES } = process.env
 const profil = mkdtempSync(path.join(tmpdir(), 'pixel-'))
 let app, page
 const problemes = []
 const ouvrir = async () => {
-  app = await _electron.launch({
-    executablePath: APP ?? electron,
-    timeout: 45_000,
-    args: [...(APP ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profil}`],
-  })
-  page = await app.firstWindow()
+  app = await lancerApp(profil)
+  page = app.page
   page.setDefaultTimeout(15_000)
   page.on('pageerror', (e) => problemes.push(String(e)))
   await page.waitForSelector('.carte')
@@ -38,9 +33,8 @@ const lancer = async (code, attendu) => {
   await page.waitForFunction((t) => document.querySelector('.sortie').textContent.includes(t) && !document.querySelector('.stop'), attendu)
 }
 const fermer = async () => {
-  const fini = new Promise((ok) => app.process().once('exit', ok))
   await page.click('[data-fermer]')
-  await Promise.race([fini, new Promise((_, non) => setTimeout(() => non(new Error('l’application ne s’est pas fermée')), 8000))])
+  await app.sorti(8000)
 }
 try {
   await ouvrir()
@@ -97,6 +91,6 @@ try {
   await photo('carnet-echec')?.catch(() => {})
   process.exitCode = 1
 } finally {
-  await app.close().catch(() => {})
-  rmSync(profil, { recursive: true, force: true, maxRetries: 5 })
+  await app?.fermer()
+  rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }
