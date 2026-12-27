@@ -4,19 +4,14 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { _electron } from 'playwright-core'
-import electron from 'electron'
+import { lancerApp } from './_lancer.mjs'
 import { lecons, niveaux } from '../src/lecons/index.js'
 
-const { CAPTURES, APP } = process.env
+const { CAPTURES } = process.env
 const profil = mkdtempSync(path.join(tmpdir(), 'pixel-'))
 const ouvrir = async () => {
-  const app = await _electron.launch({
-    executablePath: APP ?? electron,
-    timeout: 45_000,
-    args: [...(APP ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profil}`],
-  })
-  const page = await app.firstWindow()
+  const app = await lancerApp(profil)
+  const page = app.page
   page.setDefaultTimeout(15_000)
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problemes.push(m.text()))
   page.on('pageerror', (e) => problemes.push(String(e)))
@@ -132,6 +127,23 @@ try {
   await photo('tortue')
   etapeOk('dessin à la tortue')
 
+  // Sur un petit écran, aucun bouton ne doit passer sous le dessin, même pendant l'exécution.
+  await page.setViewportSize({ width: 960, height: 640 })
+  const caches = () => page.evaluate(() => [...document.querySelectorAll('.onglets button')].filter((b) => {
+    const r = b.getBoundingClientRect()
+    return [r.left + 3, r.right - 3].some((x) => !b.contains(document.elementFromPoint(x, r.top + r.height / 2)))
+  }).map((b) => b.textContent))
+  assert.deepEqual(await caches(), [])
+  await photo('petit-ecran')
+  await ecrire('while True:\n    pass')
+  await page.click('[data-lancer]')
+  await page.waitForSelector('.stop')
+  assert.deepEqual(await caches(), [])
+  await page.click('.stop')
+  await page.waitForSelector('.stop', { state: 'detached' })
+  await page.setViewportSize({ width: 1280, height: 820 })
+  etapeOk('boutons visibles sur un petit écran')
+
   await page.click('[data-carte]')
   await page.locator('.bac').click()
   await lancer()
@@ -170,7 +182,7 @@ try {
   await page.waitForSelector('.carte')
   etapeOk('le niveau 2 se débloque à la 25e mission')
 
-  await app.close()
+  await app.fermer()
   ;[app, page] = await ouvrir()
   assert.match(await page.textContent('.compte'), new RegExp(`2 missions sur ${lecons.length * 3}`))
   await arret(4)
@@ -184,6 +196,6 @@ try {
   console.error('ÉCHEC', e, problemes)
   process.exitCode = 1
 } finally {
-  await app.close().catch(() => {})
-  rmSync(profil, { recursive: true, force: true })
+  await app?.fermer()
+  rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }

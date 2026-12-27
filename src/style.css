@@ -185,6 +185,11 @@ button:focus-visible, .sortie:focus-visible { outline: 4px solid #2b7de0; outlin
 .onglets [data-recommencer]:hover:not(:disabled) { background: var(--nuit-2); color: #fff; }
 .onglets .verifier, .onglets .verifier:hover:not(:disabled) { background: var(--soleil); }
 .onglets .stop, .onglets .stop:hover { background: var(--corail); }
+@media (max-width: 1180px) {
+  .programmer[class*='avec-'] .onglets { justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .programmer[class*='avec-'] .onglet { display: none; }
+  .programmer[class*='avec-'] .onglets button { padding: 8px 10px; }
+}
 .monaco { flex: 1; min-height: 0; }
 .ligne-erreur { background: #ff5d4d38; border-left: 5px solid var(--corail); }
 
