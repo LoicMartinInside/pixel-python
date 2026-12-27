@@ -1,0 +1,76 @@
+{
+  "name": "pixel-python",
+  "productName": "Pixel Python",
+  "version": "0.1.0",
+  "description": "Apprendre Python à 10 ans : des animations, un éditeur et des missions vérifiées",
+  "author": "Pixel Python",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "devDependencies": {
+    "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@fontsource/baloo-2": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.1",
+    "electron": "^41.7.1",
+    "electron-builder": "^26.18.0",
+    "monaco-editor": "^0.58.0",
+    "playwright-core": "^1.66.1",
+    "pyodide": "^314.0.8",
+    "vite": "^8.4.6"
+  },
+  "scripts": {
+    "preparer": "node scripts/copier-pyodide.mjs",
+    "dev": "npm run preparer && vite",
+    "build": "npm run preparer && vite build",
+    "start": "npm run build && electron .",
+    "test": "node --test tests/missions.test.mjs tests/niveaux.test.mjs tests/carnet.test.mjs",
+    "test:app": "node tests/app.test.mjs && node tests/niveau3.app.mjs && node tests/niveau4.app.mjs && node tests/demo.app.mjs && node tests/carnet.app.mjs",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "dist:windows": "npm run build && electron-builder --win",
+    "dist:windows-installateur": "npm run build && electron-builder --win nsis",
+    "demo": "npm run build && electron . --demo"
+  },
+  "homepage": "https://example.invalid/",
+  "build": {
+    "appId": "local.pixel.python",
+    "productName": "Pixel Python",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "icon": "electron/icone.png",
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education",
+      "maintainer": "Pixel Python <pixel@example.invalid>",
+      "executableName": "pixel-python",
+      "artifactName": "pixel-python-${version}-linux.${ext}",
+      "syncDesktopName": true
+    },
+    "win": {
+      "target": [
+        "zip"
+      ],
+      "artifactName": "pixel-python-${version}-windows.${ext}"
+    },
+    "deb": {
+      "compression": "gz"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "pixel-python-${version}-installation-windows.${ext}"
+    }
+  },
+  "desktopName": "pixel-python.desktop"
+}
