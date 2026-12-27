@@ -1,0 +1,82 @@
+# Pixel Python
+
+Application pour apprendre Python à partir de 10 ans. Chaque leçon commence par une animation pas à pas, suivie de trois missions à programmer dans un éditeur proche de VS Code. Le bouton « Vérifier » teste le programme.
+
+Elle fonctionne sous Linux et Windows, sans connexion et sans installer Python : l'interpréteur (Pyodide) est inclus.
+
+## Installer
+
+`npm run dist:linux` et `npm run dist:windows` déposent les fichiers dans `release/`.
+
+| Système | Fichier | Utilisation |
+| --- | --- | --- |
+| Windows | `pixel-python-…-windows.zip` | Extraire tout le dossier, puis ouvrir `Pixel Python.exe` |
+| Ubuntu, Debian | `pixel-python-…-linux.deb` | `sudo apt install ./pixel-python-…-linux.deb` |
+| Autre Linux | `pixel-python-…-linux.AppImage` | Rendre le fichier exécutable, puis l'ouvrir (demande FUSE 2) |
+
+L'application n'est pas signée : au premier lancement, Windows peut afficher un avertissement SmartScreen (« Informations complémentaires », puis « Exécuter quand même »).
+
+Pour obtenir un installateur Windows classique, lancer `npm run dist:windows-installateur` depuis Windows (ou depuis Linux avec `wine`).
+
+## Quitter et carnet d'exploration
+
+Le bouton « Quitter » (carte et barre de gauche) montre un carnet avant de fermer : idées testées, erreurs rencontrées (« surprises »), programmes réparés (« rebonds »), mots de Python utilisés, missions tentées et réussies. Il propose aussi une expérience pour la prochaine fois, choisie parmi celles dont l'enfant connaît les mots (`IDEES` dans `src/carnet.js`).
+
+Une idée testée est un programme lancé ou vérifié après une modification. Relancer le même programme ne compte pas. Tout reste sur l'ordinateur.
+
+## Mode démonstration
+
+Pour montrer l'application avec tous les niveaux ouverts, au choix :
+
+- `Ctrl+Maj+D` dans l'application, puis de nouveau pour revenir au mode normal ;
+- l'option `--demo` au lancement (`"Pixel Python.exe" --demo`, `pixel-python --demo`), ou `npm run demo`.
+
+La progression et les fichiers de l'enfant ne sont pas modifiés. Ce qui est fait en démonstration est oublié à la fermeture.
+
+## Développer
+
+Il faut Node.js 20 ou plus récent.
+
+    npm install
+    npm start          # compile et ouvre l'application
+    npm run dev        # version navigateur, rechargée à chaque modification
+    npm test           # toutes les solutions, tous les codes de départ, les erreurs expliquées
+    npm run test:app   # pilote la vraie application (après npm run build)
+
+## Où se trouve quoi
+
+- `src/lecons/` : le contenu, un fichier par leçon.
+- `src/scene.js` : les personnages et objets des animations.
+- `src/python/moteur.py` : exécution, explication des erreurs, vérification.
+- `src/python/turtle.py` : la tortue (les commandes courantes du module `turtle`).
+- `src/python/pixel.py` et `src/ecran.js` : l'écran, le clavier et le son (module `pixel`, propre à l'application).
+- `src/main.js` : les écrans.
+- `electron/main.cjs` : la fenêtre de l'application.
+
+## Fichiers de l'enfant
+
+Les programmes lisent et écrivent dans un espace interne à l'application, sans accès au disque de l'ordinateur. Son contenu est enregistré avec la progression (200 000 caractères au plus) et partagé entre les missions. « Vérifier » travaille toujours sur une copie à part.
+
+## Niveaux
+
+Les niveaux sont décrits dans `src/lecons/index.js`. `requis` est le nombre de missions à réussir dans le niveau précédent pour ouvrir celui-ci (25 sur 33 pour le niveau 2, 22 sur 30 pour les suivants). Un niveau sans leçon s'affiche « en préparation ».
+
+## Ajouter une leçon
+
+Copier un fichier de `src/lecons/`, puis l'ajouter à `src/lecons/index.js` et choisir son dessin dans `VIGNETTES` (`src/main.js`).
+
+**Animation.** Chaque étape indique un `texte`, la `ligne` de code à surligner et ce qui change dans la `scene` (800 × 440). Un objet déjà présent se déplace tout seul vers sa nouvelle position ; `null` le retire.
+
+**Mission.** `controle` est un petit programme Python qui dispose de :
+
+- `essai(reponses, hasard=[...])` lance le programme de l'enfant avec des réponses à `input()` et des tirages `randint` ou `choice` imposés. Le résultat donne `texte`, `lignes`, `variables`, `nombres()`, `contient()`, `traits()`…
+- `essai(touches=[...], fichiers={"nom.txt": "texte"})` impose aussi des touches et des fichiers. Quand il n'y a plus de touche à donner, la partie s'arrête. Le résultat donne `fichiers`, `notes`, `couleur(x, y)`, `dernier("cercle")`…
+- `essai(images=300, appuis=...)` joue un jeu animé pendant 300 `pause()`. `appuis` donne les touches tenues à chaque image : une liste, ou une fonction qui reçoit la dernière image et pilote le jeu (exemples dans `src/lecons/_pilotes.js`). Le résultat donne `images`.
+- Un programme lancé qui tourne 5 s sans `pause()`, `touche()` ni `input()` est arrêté, et la boucle en cause est expliquée. Pendant une vérification, la limite est de 10 s (`src/python/client.js`).
+- Pendant une vérification, le temps est simulé : `pause()` n'attend pas, et `essai(delais=[3.2])` fait comme si le joueur répondait en 3,2 s à la première question ou touche. `r.duree` donne la durée simulée du programme.
+- `exige(condition, "message")` affiche le message si la condition est fausse.
+- `compte("For")`, `compte("print")` compte les boucles ou les appels dans le code.
+
+Une mission peut afficher à droite de l'éditeur le dessin (`tortue: true`), l'écran (`ecran: true`) ou les fichiers (`fichiers: { 'nom.txt': 'contenu fourni' }`).
+
+`npm test` vérifie que la `solution` réussit et que le code de `depart` échoue.
