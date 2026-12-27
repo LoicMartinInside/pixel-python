@@ -1,0 +1,108 @@
+# À chaque envoi : tests, paquets Linux et Windows, puis essai de ces paquets sur les deux systèmes.
+# Sur une étiquette « v… » : préparation d'une version en brouillon, à relire et publier à la main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  paquet:
+    name: Paquet ${{ matrix.nom }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: linux, machine: ubuntu-24.04, options: --linux deb, fichier: '*.deb' }
+          - { nom: windows, machine: windows-2025, options: --win zip, fichier: '*.zip' }
+    env:
+      CAPTURES: ${{ github.workspace }}/captures
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npx electron-builder ${{ matrix.options }} --publish never
+
+      - name: Installer le .deb
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb "./$(ls release/*.deb)"
+          mkdir -p captures
+          echo "APP=/opt/Pixel Python/pixel-python" >> "$GITHUB_ENV"
+      - name: Extraire le zip
+        if: runner.os == 'Windows'
+        run: |
+          Expand-Archive (Get-Item release/*.zip) essai
+          New-Item -ItemType Directory captures | Out-Null
+          "APP=$PWD\essai\Pixel Python.exe" >> $env:GITHUB_ENV
+
+      - name: Essayer l'application (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" npm run test:app
+      - name: Essayer l'application (Windows)
+        if: runner.os == 'Windows'
+        run: npm run test:app
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: captures-${{ matrix.nom }}
+          path: captures
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paquet-${{ matrix.nom }}
+          path: release/${{ matrix.fichier }}
+          if-no-files-found: error
+          retention-days: 7
+
+  version:
+    name: Brouillon de version
+    if: github.ref_type == 'tag'
+    needs: paquet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ETIQUETTE: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Vérifier le numéro de version
+        run: test "$ETIQUETTE" = "v$(node -p 'require("./package.json").version')"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: paquet-*
+          path: paquets
+          merge-multiple: true
+      - name: Créer le brouillon
+        run: |
+          cd paquets
+          sha256sum -- * > ../SHA256SUMS.txt
+          cd ..
+          gh release create "$ETIQUETTE" paquets/* SHA256SUMS.txt --draft --verify-tag \
+            --title "Pixel Python ${ETIQUETTE#v}" --notes-file .github/notes-de-version.md

@@ -31,7 +31,11 @@
     "dist:windows-installateur": "npm run build && electron-builder --win nsis",
     "demo": "npm run build && electron . --demo"
   },
-  "homepage": "https://example.invalid/",
+  "homepage": "https://github.com/LoicMartinInside/pixel-python",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LoicMartinInside/pixel-python.git"
+  },
   "build": {
     "appId": "local.pixel.python",
     "productName": "Pixel Python",
