@@ -127,6 +127,7 @@ function carte(choisi) {
         <p class="compte">${faites} mission${faites > 1 ? 's' : ''} sur ${total}</p>
         ${carnet.total.idee ? '<button class="idee-accueil" data-idee><b>À essayer</b><span></span></button>' : ''}
         <button data-quitter>Quitter</button>
+        <button class="discret" data-licences>Licences</button>
       </section>
       <div class="monde">
         <nav class="niveaux" aria-label="Niveaux"></nav>
@@ -146,6 +147,7 @@ function carte(choisi) {
     vue.querySelector('.niveaux').append(b)
   })
   vue.querySelector('[data-quitter]').onclick = auRevoir
+  vue.querySelector('[data-licences]').onclick = licences
   const idee = vue.querySelector('[data-idee]')
   if (idee) {
     idee.querySelector('span').innerHTML = carnet.total.idee
@@ -610,6 +612,21 @@ function programmer(contenu, lecon, i) {
     ecran.fermer()
     editeur.fermer()
   }
+}
+
+// ───────────── Licences des composants (pour les adultes) ─────────────
+
+async function licences() {
+  changerVue()
+  const vue = el(`
+    <main class="licences">
+      <header><h1>Licences</h1><button data-carte>Retour à la carte</button></header>
+      <p>Pixel Python est dans le domaine public (CC0 1.0). Il utilise des composants qui gardent leur propre licence.</p>
+      <pre tabindex="0"></pre>
+    </main>`)
+  vue.querySelector('[data-carte]').onclick = () => carte()
+  app.replaceChildren(vue)
+  vue.querySelector('pre').textContent = await (await fetch('./LICENCES-TIERCES.txt')).text()
 }
 
 // ───────────── Au revoir : le carnet d'exploration ─────────────

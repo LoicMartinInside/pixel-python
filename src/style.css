@@ -92,6 +92,11 @@ button:focus-visible, .sortie:focus-visible { outline: 4px solid #2b7de0; outlin
 .bilan { font-size: 16px; }
 
 .accueil > * { flex: none; }
+.discret { background: none; border: 0; padding: 2px 0; font-weight: 400; font-size: 15px; text-decoration: underline; }
+.discret:hover:not(:disabled) { background: none; text-decoration-thickness: 2px; }
+.licences { height: 100%; padding: 24px 32px; display: flex; flex-direction: column; gap: 14px; }
+.licences header { display: flex; justify-content: space-between; align-items: center; }
+.licences pre { flex: 1; min-height: 0; overflow: auto; margin: 0; background: #fff; border-radius: 12px; padding: 18px 22px; font-size: 14px; white-space: pre-wrap; }
 @media (max-height: 760px) {
   .accueil { justify-content: safe center; gap: 12px; padding: 20px 24px; }
   .accueil h1 { font-size: 36px; }
