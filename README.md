@@ -85,4 +85,6 @@ Une mission peut afficher à droite de l'éditeur le dessin (`tortue: true`), l'
 
 Pixel Python est placé dans le domaine public, autant que la loi le permet, avec [CC0 1.0](LICENSE) : chacun peut le copier, le modifier et le redistribuer, même commercialement, sans demander ni citer l'auteur.
 
-Les composants utilisés gardent leur propre licence : Electron et Monaco (MIT), Pyodide (MPL 2.0), polices Baloo 2, Atkinson Hyperlegible et JetBrains Mono (OFL 1.1).
+Les composants utilisés gardent leur propre licence : Electron et Monaco (MIT), Pyodide (MPL 2.0), polices Baloo 2, Atkinson Hyperlegible et JetBrains Mono (OFL 1.1), entre autres. `scripts/licences.mjs` réunit leurs textes dans `LICENCES-TIERCES.txt`, livré avec l'application et lisible depuis la carte (« Licences »). Si Pyodide ou Monaco change de version, la construction s'arrête tant que les licences n'ont pas été revérifiées.
+
+**AppImage.** electron-builder y ajoute un lanceur (squashfuse) et six bibliothèques système (libnotify, libappindicator, libindicator, libgconf, libXss, libXtst) dont les licences ne sont pas réunies ici. Pour une diffusion publique sous Linux, utiliser le paquet `.deb`.
