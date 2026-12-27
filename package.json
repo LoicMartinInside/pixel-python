@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Apprendre Python à 10 ans : des animations, un éditeur et des missions vérifiées",
   "author": "Pixel Python",
+  "license": "CC0-1.0",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",

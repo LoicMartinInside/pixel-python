@@ -80,3 +80,9 @@ Copier un fichier de `src/lecons/`, puis l'ajouter à `src/lecons/index.js` et c
 Une mission peut afficher à droite de l'éditeur le dessin (`tortue: true`), l'écran (`ecran: true`) ou les fichiers (`fichiers: { 'nom.txt': 'contenu fourni' }`).
 
 `npm test` vérifie que la `solution` réussit et que le code de `depart` échoue.
+
+## Licence
+
+Pixel Python est placé dans le domaine public, autant que la loi le permet, avec [CC0 1.0](LICENSE) : chacun peut le copier, le modifier et le redistribuer, même commercialement, sans demander ni citer l'auteur.
+
+Les composants utilisés gardent leur propre licence : Electron et Monaco (MIT), Pyodide (MPL 2.0), polices Baloo 2, Atkinson Hyperlegible et JetBrains Mono (OFL 1.1).
