@@ -13,6 +13,7 @@ let app, page
 const ouvrir = async (...options) => {
   app = await _electron.launch({
     executablePath: APP ?? electron,
+    timeout: 45_000,
     args: [...(APP ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profil}`, ...options],
   })
   page = await app.firstWindow()

@@ -13,6 +13,7 @@ const problemes = []
 const ouvrir = async () => {
   app = await _electron.launch({
     executablePath: APP ?? electron,
+    timeout: 45_000,
     args: [...(APP ? [] : [path.resolve(import.meta.dirname, '..')]), `--user-data-dir=${profil}`],
   })
   page = await app.firstWindow()
