@@ -6,13 +6,13 @@ Elle fonctionne sous Linux et Windows, sans connexion et sans installer Python :
 
 ## Installer
 
-`npm run dist:linux` et `npm run dist:windows` déposent les fichiers dans `release/`.
+Les fichiers à télécharger sont dans les [versions publiées](https://github.com/LoicMartinInside/pixel-python/releases). Pour les construire soi-même, `npm run dist:linux` et `npm run dist:windows` les déposent dans `release/`.
 
 | Système | Fichier | Utilisation |
 | --- | --- | --- |
 | Windows | `pixel-python-…-windows.zip` | Extraire tout le dossier, puis ouvrir `Pixel Python.exe` |
 | Ubuntu, Debian | `pixel-python-…-linux.deb` | `sudo apt install ./pixel-python-…-linux.deb` |
-| Autre Linux | `pixel-python-…-linux.AppImage` | Rendre le fichier exécutable, puis l'ouvrir (demande FUSE 2) |
+| Autre Linux | `pixel-python-…-linux.AppImage` (à construire soi-même) | Rendre le fichier exécutable, puis l'ouvrir (demande FUSE 2) |
 
 L'application n'est pas signée : au premier lancement, Windows peut afficher un avertissement SmartScreen (« Informations complémentaires », puis « Exécuter quand même »).
 
@@ -80,6 +80,12 @@ Copier un fichier de `src/lecons/`, puis l'ajouter à `src/lecons/index.js` et c
 Une mission peut afficher à droite de l'éditeur le dessin (`tortue: true`), l'écran (`ecran: true`) ou les fichiers (`fichiers: { 'nom.txt': 'contenu fourni' }`).
 
 `npm test` vérifie que la `solution` réussit et que le code de `depart` échoue.
+
+## Intégration continue et versions
+
+À chaque envoi sur `main`, GitHub Actions (`.github/workflows/ci.yml`) lance les tests, construit le `.deb` et le zip Windows, puis essaie l'application installée sur les deux systèmes.
+
+Pour préparer une version : changer `version` dans `package.json`, mettre à jour `.github/notes-de-version.md`, puis envoyer une étiquette du même numéro (`git tag v0.1.0 && git push origin v0.1.0`). La CI crée un brouillon avec les fichiers ; il reste à le relire et à le publier sur GitHub.
 
 ## Licence
 
