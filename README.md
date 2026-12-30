@@ -4,7 +4,7 @@ Application pour apprendre Python à partir de 10 ans. Chaque leçon commence pa
 
 Elle fonctionne sous Linux et Windows, sans connexion et sans installer Python : l'interpréteur (Pyodide) est inclus.
 
-Un deuxième langage, JavaScript, s'ouvre après 25 missions du niveau 1 de Python. Il compte pour l'instant trois leçons pilotes.
+Un deuxième langage, JavaScript, s'ouvre après 25 missions du niveau 1 de Python. Il compte pour l'instant un niveau de neuf leçons.
 
 ## Installer
 
@@ -90,9 +90,9 @@ Une mission peut afficher à droite de l'éditeur le dessin (`tortue: true`), l'
 
 Même format, dans `src/lecons/javascript/`, avec un `id` qui commence par `js-` (la sauvegarde est commune aux deux langages). Le `controle` est écrit en JavaScript et dispose de :
 
-- `essai([réponses])`, qui donne `texte`, `lignes`, `variables`, `nombres()` et `contient()` ;
+- `essai([réponses], { hasard: 0.5 })`, qui peut imposer la valeur de `Math.random()` et donne `texte`, `lignes`, `variables`, `nombres()` et `contient()` ;
 - `exige(condition, "message")` et `simple(texte)` ;
-- `compte("if")`, `compte("for")`, `compte("let")`, `compte("console.log")`…
+- `compte("if")`, `compte("for")`, `compte("let")`, `compte("console.log")`…, et `dansBoucle("prompt")` pour un appel fait dans un `while`
 
 L'enfant dispose de `console.log`, `prompt` et `alert`. La tortue, l'écran, le son et les fichiers n'existent pas encore en JavaScript. `setTimeout` et `fetch` sont refusés avec une explication.
 
