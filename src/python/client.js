@@ -1,5 +1,5 @@
 // Pilote l'ouvrier Python depuis l'écran.
-import { DEBUT_TOUCHES, TAILLE_REPONSE, TOUCHES } from './touches.js'
+import { DEBUT_TOUCHES, TAILLE_REPONSE, TOUCHES } from '../touches.js'
 
 // Surveillance des boucles infinies : on compte des battements de 250 ms sans pause ni question.
 // (Des battements plutôt qu'une horloge : une mise en veille de l'ordinateur ne compte pas.)
