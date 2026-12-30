@@ -9,6 +9,7 @@ import { lecons } from '../src/lecons/javascript/index.js'
 
 const { CAPTURES } = process.env
 const profil = mkdtempSync(path.join(tmpdir(), 'pixel-'))
+const TOTAL = lecons.length * 3
 const problemes = []
 let app, page
 const photo = (nom) => CAPTURES && page.screenshot({ path: path.join(CAPTURES, nom + '.png') })
@@ -51,7 +52,7 @@ try {
   await page.reload()
   await page.waitForSelector('.carte')
   await choisir('JavaScript')
-  await page.waitForFunction(() => document.querySelector('.compte').textContent.includes('0 mission sur 9'))
+  await page.waitForFunction((n) => document.querySelector('.compte').textContent.includes(`0 mission sur ${n}`), TOTAL)
   assert.equal(await page.locator('.arret').count(), lecons.length + 1)
   await photo('js-carte')
   console.log('ok - JavaScript s’ouvre à la 25e mission de Python')
@@ -96,28 +97,32 @@ try {
   for (const [i, lecon] of lecons.entries()) {
     await page.click('[data-carte]')
     await page.locator('.arret').nth(i).click()
+    for (let k = 1; k < lecon.etapes.length; k++) await page.click('[data-apres]')
+    await photo('js-lecon-' + (i + 1))
     for (const [j, m] of lecon.missions.entries()) {
       await etape(j + 1)
       await page.waitForSelector('.monaco .view-lines')
+      if (i === 0 && j === 1) await photo('js-traduis')
       await ecrire(m.solution)
       await page.click('[data-verifier]')
       await page.waitForSelector('.bulle.gagne')
     }
   }
   await photo('js-gagne')
+  assert.match(await page.textContent('.bulle.gagne button'), /carte/)
   await page.click('[data-carte]')
-  assert.match(await page.textContent('.compte'), /9 missions sur 9/)
+  assert.match(await page.textContent('.compte'), new RegExp(`${TOTAL} missions sur ${TOTAL}`))
   await page.locator('.bac').click()
   assert.equal(await page.textContent('.onglet'), 'bac_a_sable.js')
   await page.click('.sortir')
   assert.match(await page.textContent('.collection h3'), /mots? de JavaScript/)
   await photo('js-carnet')
   await page.click('[data-rester]')
-  console.log('ok - les 9 missions, puis le carnet')
+  console.log('ok - toutes les missions, puis le carnet')
 
   await app.fermer()
   await ouvrir()
-  assert.match(await page.textContent('.compte'), /9 missions sur 9/, 'le langage est retenu')
+  assert.match(await page.textContent('.compte'), new RegExp(`${TOTAL} missions sur ${TOTAL}`), 'le langage est retenu')
   await choisir('Python')
   await page.waitForFunction((n) => document.querySelector('.compte').textContent.includes(`25 missions sur ${n}`), leconsPython.length * 3)
   const s = await sauvegarde()

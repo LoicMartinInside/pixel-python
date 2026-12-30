@@ -14,7 +14,7 @@ for (const lecon of lecons) {
     const n = lecon.code.split('\n').length
     for (const e of lecon.etapes) assert.ok(!e.ligne || e.ligne <= n)
     assert.equal(lecon.missions.length, 3)
-    assert.equal(lancer(lecon.code, ['pluie']).erreur, null)
+    assert.equal(lancer(lecon.code, [lecon.id === 'js-conditions' ? 'pluie' : '10']).erreur, null)
   })
   lecon.missions.forEach((m, i) => {
     test(`${idMission(lecon, i)} : la solution réussit, le code de départ échoue avec un message`, () => {
@@ -87,7 +87,7 @@ for (const [code, ligne, motif] of [
   ['console.lgo("a")', 1, /« \.log »/],
   ['Console.log("a")', 1, /« console »/],
   ['let score = 1;\nconsole.log(scroe);', 2, /« score »/],
-  ['score = 5;', 1, /let score = /],
+  ['score = 5;', 1, /let score$/],
   ['console.log(bonjour)', 1, /guillemets/],
   ['let a = 1;\nlet a = 2;', 2, /existe déjà/],
   ['const a = 1;\na = 2;', 2, /const/],
@@ -111,6 +111,12 @@ for (const [code, ligne, motif] of [
   ['let l = [];\nwhile (true) {\n  l.push(1);\n}', 3, /mémoire est pleine/],
   ['while (true) {\n  console.log("a");\n}', 2, /ne s’arrête jamais/],
   ['throw "zut";', null, /zut/],
+  ['for (i = 0; i < 3; i++) {\n}', 1, /mets let devant/],
+  ['let l = [1];\nfor (n of l) {\n}', 2, /mets let devant/],
+  ['for (let i = 0, i < 3, i++) {\n}', 1, /points-virgules/],
+  ['for (let i of range(3)) {\n}', 1, /Python.*i\+\+/],
+  ['for n in range(3):\n  console.log(n)', 1, /accolades/],
+  ['let l = [1];\nl.append(2);', 2, /« \.push »/],
   ['setTimeout(() => {}, 10);', 1, /setTimeout/],
   ['import x from "y";', 1, /import/],
 ])
@@ -145,6 +151,19 @@ test('une vérification dit si le programme plante, ne finit pas ou questionne t
   assert.match(verifier('let x = 1', 'essai().variables.x.y.z').message, /genre de valeur/)
   assert.equal(verifier('let n = prompt("? ")', 'essai(["x"])').sortie, '? x\n')
 })
+test('le hasard est imposé pendant une vérification, puis redevient libre', () => {
+  const avant = Math.random
+  assert.ok(verifier('let n = Math.floor(Math.random() * 20) + 1;', 'exige(essai([], { hasard: 0.675 }).variables.n === 14, "non")').ok)
+  assert.equal(Math.random, avant)
+})
+test('une fonction qui plante ou tourne sans fin quand le contrôle l’appelle est expliquée', () => {
+  const v = verifier('function f(l) {\n  return l.a.b;\n}', 'essai().variables.f({})')
+  assert.equal(v.erreur.ligne, 2)
+  let n = 0
+  const w = verifier('function f() {\n  while (true) {}\n}', 'essai().variables.f()', { interrompu: () => ++n > 5 })
+  assert.match(w.message, /jamais/)
+  assert.equal(w.erreur.ligne, 2)
+})
 test('le carnet reconnaît les mots de JavaScript, et ses idées fonctionnent', () => {
   const langue = { mots: AIDE, commentaire: '//', idees: IDEES }
   assert.deepEqual([...motsDe('let a = "for"; // while\nconsole.log(a.length)', langue)], ['let', 'console.log', 'length'])
@@ -154,6 +173,6 @@ test('le carnet reconnaît les mots de JavaScript, et ses idées fonctionnent', 
   const mots = new Set(AIDE.map(([m]) => m))
   for (const { mots: requis, question, exemple } of IDEES) {
     assert.ok(requis.every((m) => mots.has(m)), question)
-    assert.equal(lancer(exemple, ['a']).erreur, null, question)
+    assert.equal(lancer(exemple, ['a', 'fini']).erreur, null, question)
   }
 })
