@@ -150,6 +150,7 @@ function ecart(a, b) {
 function proche(nom, connus) {
   const meme = connus.find((c) => c.toLowerCase() === nom.toLowerCase())
   if (meme) return meme
+  if (nom.length < 3) return null // trop court pour deviner : « i » n'est pas « if »
   const [meilleur] = connus.map((c) => [ecart(nom, c), c]).sort((a, b) => a[0] - b[0])
   return meilleur && meilleur[0] <= Math.max(1, Math.floor(Math.min(nom.length, meilleur[1].length) / 3)) ? meilleur[1] : null
 }
@@ -159,8 +160,9 @@ const CONNUS = ['console', 'prompt', 'alert', 'Number', 'String', 'Math', 'let',
 const DE_PYTHON = {
   print: 'console.log(...) pour afficher', input: 'prompt(...) pour poser une question', True: 'true, sans majuscule', False: 'false, sans majuscule',
   None: 'null', int: 'Number(...) pour obtenir un nombre', float: 'Number(...) pour obtenir un nombre', str: 'String(...) pour obtenir un texte',
-  len: 'mot.length pour compter', elif: 'else if', def: 'function', and: '&&', or: '||', not: '!',
+  len: 'mot.length pour compter', range: 'for (let i = 0; i < 3; i++) pour compter les tours', elif: 'else if', def: 'function', and: '&&', or: '||', not: '!',
 }
+const METHODES_PYTHON = { append: 'push', upper: 'toUpperCase', lower: 'toLowerCase', strip: 'trim', remove: 'splice' }
 const enJavaScript = (mot) => `« ${mot} », c’est du Python ! En JavaScript, on écrit ${DE_PYTHON[mot]}.`
 
 const FERME = { '(': ')', '[': ']', '{': '}', '${': '}' }
@@ -194,6 +196,9 @@ function expliquerSyntaxe(exc, code) {
   if (m.includes('Unterminated string')) return dire('Il manque un guillemet " pour fermer ton texte.')
   if (m.includes('Unterminated template')) return dire('Il manque un accent grave ` pour fermer ton texte.')
   if (m.includes('Unterminated comment')) return dire('Ton commentaire commence par /* : il doit finir par */.')
+  // Avant « existe déjà » : après une virgule, « i < 3 » ressemble à une deuxième création de i.
+  const entete = texteLigne.match(/^for\s*\(let [^{]*/)?.[0]
+  if (entete?.includes(',') && !entete.includes(';')) return dire('Les trois parties du for sont séparées par des points-virgules : for (let i = 0; i < 3; i++) {')
   const deja = m.match(/Identifier '(.+)' has already been declared/)
   if (deja) return dire(`La variable « ${deja[1]} » existe déjà. On écrit let une seule fois, pour la créer. Ensuite, on écrit seulement ${deja[1]} = ...`)
   if (texteLigne.startsWith('#')) return dire('En JavaScript, un commentaire commence par //.')
@@ -242,7 +247,7 @@ function expliquer(exc, code, arbre) {
     const voisin = proche(nom, [...crees, ...CONNUS])
     texte = Object.hasOwn(DE_PYTHON, nom) ? enJavaScript(nom)
       : `JavaScript ne connaît pas « ${nom} ». ` + (voisin && voisin !== nom ? `Voulais-tu écrire « ${voisin} » ?`
-        : new RegExp(`^\\s*${nom.replaceAll('$', '\\$')}\\s*=[^=]`, 'mu').test(code) ? `Pour créer une variable, commence par let : let ${nom} = ...`
+        : new RegExp(`(?:^|for *\\()\\s*${nom.replaceAll('$', '\\$')}\\s*(?:=[^=]|of\\b|in\\b)`, 'mu').test(code) ? `Pour créer une variable, mets let devant son nom : let ${nom}`
           : 'Si c’est du texte, mets-le entre guillemets. Si c’est une variable, crée-la avant avec let.')
   } else if ((r = m.match(/^Cannot access '(.+)' before initialization$/))) texte = `Tu utilises « ${r[1]} » avant de l’avoir créée. Mets la ligne let ${r[1]} = ... plus haut.`
   else if (m.startsWith('Assignment to constant')) texte = 'Une boîte créée avec const ne change jamais. Crée-la avec let pour pouvoir la changer.'
@@ -252,7 +257,8 @@ function expliquer(exc, code, arbre) {
     const objet = m.startsWith('console.') ? ['log'] : m.startsWith('Math.') ? Object.getOwnPropertyNames(Math)
       : [...Object.getOwnPropertyNames(String.prototype), ...Object.getOwnPropertyNames(Array.prototype)]
     const voisin = m.includes('.') ? proche(r[1], objet) : null
-    texte = voisin && voisin !== r[1] ? `« .${r[1]} » n’existe pas ici. Voulais-tu écrire « .${voisin} » ?`
+    texte = m.includes('.') && Object.hasOwn(METHODES_PYTHON, r[1]) ? `« .${r[1]} », c’est du Python ! En JavaScript, on écrit « .${METHODES_PYTHON[r[1]]} ».`
+      : voisin && voisin !== r[1] ? `« .${r[1]} » n’existe pas ici. Voulais-tu écrire « .${voisin} » ?`
       : 'Tu as mis des parenthèses après quelque chose qui n’est pas une fonction.'
   } else if (/call stack/.test(m)) {
     texte = 'Ta fonction s’appelle elle-même sans jamais s’arrêter.'
@@ -281,8 +287,9 @@ try {
   decalage = (lignesDe(e)[0] ?? 1) - 1
 }
 
-/** Exécute `code`. Renvoie { variables, exc, arbre }. `interrompu` dit si l'écran demande l'arrêt. */
-function executer(code, { ecrire, demander, interrompu }) {
+/** Exécute `code`. Renvoie { variables, exc, arbre }. `interrompu` dit si l'écran demande l'arrêt.
+    `hasard` impose la valeur de Math.random(). */
+function executer(code, { ecrire, demander, interrompu, hasard }) {
   let arbre = null
   let lues = {}
   let total = 0
@@ -296,6 +303,7 @@ function executer(code, { ecrire, demander, interrompu }) {
   const afficher = (...valeurs) => sortir(valeurs.map((v) => montrer(v)).join(' ') + '\n')
   const ajouter = Array.prototype.push
   const profondeur = Error.stackTraceLimit
+  const tirer = Math.random
   try {
     arbre = lire(code)
     const { code: suivi, boucles } = surveiller(code, arbre)
@@ -313,6 +321,7 @@ function executer(code, { ecrire, demander, interrompu }) {
       if (this.length > MAX_ELEMENTS) throw new RangeError('Invalid array length')
       return ajouter.apply(this, v)
     }
+    if (hasard !== undefined) Math.random = () => hasard
     const console = { log: afficher, info: afficher, warn: afficher, error: afficher }
     programme(...refus, console, (question = '') => { sortir(montrer(question)); return demander(sortir) }, afficher, interrompu, stop, (v) => { lues = v })
     const variables = {}
@@ -322,6 +331,7 @@ function executer(code, { ecrire, demander, interrompu }) {
     return { variables: {}, exc: exc ?? new Arret('Ton programme s’est arrêté avec throw.'), arbre }
   } finally {
     fini = true
+    Math.random = tirer
     Array.prototype.push = ajouter
     Error.stackTraceLimit = profondeur
   }
@@ -349,14 +359,14 @@ class Essai {
 }
 
 const SYNTAXE = {
-  if: ['IfStatement'], for: ['ForStatement', 'ForOfStatement', 'ForInStatement'], while: ['WhileStatement', 'DoWhileStatement'],
+  if: ['IfStatement'], for: ['ForStatement', 'ForOfStatement', 'ForInStatement'], 'for in': ['ForInStatement'], while: ['WhileStatement', 'DoWhileStatement'],
   function: ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'], return: ['ReturnStatement'],
 }
 
 /** Bouton « Vérifier » : `controle` est le petit programme de test de la mission. */
 export function verifier(code, controle, { interrompu = () => false } = {}) {
   let sortie = ''
-  const essai = (reponses = []) => {
+  const essai = (reponses = [], { hasard } = {}) => {
     const file = reponses.map(String)
     sortie = ''
     const { variables, exc, arbre } = executer(code, {
@@ -368,15 +378,18 @@ export function verifier(code, controle, { interrompu = () => false } = {}) {
         return reponse
       },
       interrompu,
+      hasard,
     })
     if (exc) throw new ErreurProgramme(expliquer(exc, code, arbre), exc.sansFin)
     return new Essai(sortie, variables)
   }
   const exige = (condition, message) => { if (!condition) throw new Rate(message) }
   // Nombre d'éléments de syntaxe (if, for, while...) ou d'appels (« console.log ») dans le code.
-  const compte = (nom) => [...noeuds(lire(code))].filter((n) => SYNTAXE[nom]?.includes(n.type)
+  const compte = (nom, ou = lire(code)) => [...noeuds(ou)].filter((n) => SYNTAXE[nom]?.includes(n.type)
     || (n.type === 'CallExpression' && code.slice(n.callee.start, n.callee.end) === nom)
     || (n.type === 'VariableDeclaration' && n.kind === nom)).length
+  // La fonction `nom` est-elle appelée à l'intérieur d'un while ?
+  const dansBoucle = (nom) => [...noeuds(lire(code))].some((n) => SYNTAXE.while.includes(n.type) && compte(nom, n) > 0)
   const resultat = (ok, message, erreur = null) => ({ ok, message, erreur, sortie, image: [] })
   try {
     lire(code)
@@ -384,11 +397,13 @@ export function verifier(code, controle, { interrompu = () => false } = {}) {
     return resultat(false, 'JavaScript n’arrive pas à lire ton programme.', expliquer(exc, code, null))
   }
   try {
-    new Function('essai', 'exige', 'compte', 'simple', 'code', `"use strict";${controle}`)(essai, exige, compte, simple, code)
+    new Function('essai', 'exige', 'compte', 'dansBoucle', 'simple', 'code', `"use strict";${controle}`)(essai, exige, compte, dansBoucle, simple, code)
     return resultat(true, '')
   } catch (exc) {
     if (exc instanceof ErreurProgramme) return resultat(false, exc.sansFin ? SANS_FIN : ARRETE, exc.detail)
     if (exc instanceof Rate) return resultat(false, exc.message)
+    // Le contrôle a appelé une fonction de l'enfant, et c'est elle qui a planté.
+    if (exc instanceof Arret || lignesDe(exc).length) return resultat(false, exc.sansFin ? SANS_FIN : ARRETE, expliquer(exc, code, lire(code)))
     return resultat(false, 'Je n’arrive pas à vérifier : une variable ou une fonction ne donne pas le genre de valeur attendu. Relis la consigne.')
   }
 }

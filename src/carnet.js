@@ -5,7 +5,7 @@ import { AIDE } from './mots.js'
 export function motsDe(code, { mots = AIDE, commentaire = '#' } = {}) {
   const connus = new Set(mots.map(([m]) => m))
   const nu = code.replace(new RegExp(String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|${commentaire}.*`, 'g'), ' ')
-  return new Set((nu.match(/console\.log|[^\W\d]\w*/gu) ?? []).filter((m) => connus.has(m)))
+  return new Set((nu.match(/console\.log|Math\.\w+|[^\W\d]\w*/gu) ?? []).filter((m) => connus.has(m)))
 }
 
 // Des expériences à tenter, de la plus simple à la plus avancée. `mots` : ce qu'il faut déjà avoir utilisé.
