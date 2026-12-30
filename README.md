@@ -4,6 +4,8 @@ Application pour apprendre Python à partir de 10 ans. Chaque leçon commence pa
 
 Elle fonctionne sous Linux et Windows, sans connexion et sans installer Python : l'interpréteur (Pyodide) est inclus.
 
+Un deuxième langage, JavaScript, s'ouvre après 25 missions du niveau 1 de Python. Il compte pour l'instant un niveau de neuf leçons.
+
 ## Installer
 
 Les fichiers à télécharger sont dans les [versions publiées](https://github.com/LoicMartinInside/pixel-python/releases). Pour les construire soi-même, `npm run dist:linux` et `npm run dist:windows` les déposent dans `release/`.
@@ -50,6 +52,9 @@ Il faut Node.js 20 ou plus récent.
 - `src/python/moteur.py` : exécution, explication des erreurs, vérification.
 - `src/python/turtle.py` : la tortue (les commandes courantes du module `turtle`).
 - `src/python/pixel.py` et `src/ecran.js` : l'écran, le clavier et le son (module `pixel`, propre à l'application).
+- `src/langages.js` : les langages proposés (niveaux, mots, éditeur, bac à sable) et la condition pour ouvrir JavaScript.
+- `src/lecons/javascript/`, `src/javascript/` : les leçons JavaScript, et leur moteur.
+- `src/client.js` : le lien entre l'écran et le moteur du langage en cours.
 - `src/main.js` : les écrans.
 - `electron/main.cjs` : la fenêtre de l'application.
 
@@ -72,7 +77,7 @@ Copier un fichier de `src/lecons/`, puis l'ajouter à `src/lecons/index.js` et c
 - `essai(reponses, hasard=[...])` lance le programme de l'enfant avec des réponses à `input()` et des tirages `randint` ou `choice` imposés. Le résultat donne `texte`, `lignes`, `variables`, `nombres()`, `contient()`, `traits()`…
 - `essai(touches=[...], fichiers={"nom.txt": "texte"})` impose aussi des touches et des fichiers. Quand il n'y a plus de touche à donner, la partie s'arrête. Le résultat donne `fichiers`, `notes`, `couleur(x, y)`, `dernier("cercle")`…
 - `essai(images=300, appuis=...)` joue un jeu animé pendant 300 `pause()`. `appuis` donne les touches tenues à chaque image : une liste, ou une fonction qui reçoit la dernière image et pilote le jeu (exemples dans `src/lecons/_pilotes.js`). Le résultat donne `images`.
-- Un programme lancé qui tourne 5 s sans `pause()`, `touche()` ni `input()` est arrêté, et la boucle en cause est expliquée. Pendant une vérification, la limite est de 10 s (`src/python/client.js`).
+- Un programme lancé qui tourne 5 s sans `pause()`, `touche()` ni `input()` est arrêté, et la boucle en cause est expliquée. Pendant une vérification, la limite est de 10 s (`src/client.js`).
 - Pendant une vérification, le temps est simulé : `pause()` n'attend pas, et `essai(delais=[3.2])` fait comme si le joueur répondait en 3,2 s à la première question ou touche. `r.duree` donne la durée simulée du programme.
 - `exige(condition, "message")` affiche le message si la condition est fausse.
 - `compte("For")`, `compte("print")` compte les boucles ou les appels dans le code.
@@ -80,6 +85,18 @@ Copier un fichier de `src/lecons/`, puis l'ajouter à `src/lecons/index.js` et c
 Une mission peut afficher à droite de l'éditeur le dessin (`tortue: true`), l'écran (`ecran: true`) ou les fichiers (`fichiers: { 'nom.txt': 'contenu fourni' }`).
 
 `npm test` vérifie que la `solution` réussit et que le code de `depart` échoue.
+
+## Leçons JavaScript
+
+Même format, dans `src/lecons/javascript/`, avec un `id` qui commence par `js-` (la sauvegarde est commune aux deux langages). Le `controle` est écrit en JavaScript et dispose de :
+
+- `essai([réponses], { hasard: 0.5 })`, qui peut imposer la valeur de `Math.random()` et donne `texte`, `lignes`, `variables`, `nombres()` et `contient()` ;
+- `exige(condition, "message")` et `simple(texte)` ;
+- `compte("if")`, `compte("for")`, `compte("let")`, `compte("console.log")`…, et `dansBoucle("prompt")` pour un appel fait dans un `while`
+
+L'enfant dispose de `console.log`, `prompt` et `alert`. La tortue, l'écran, le son et les fichiers n'existent pas encore en JavaScript. `setTimeout` et `fetch` sont refusés avec une explication.
+
+**Sécurité.** Exécuter du JavaScript demande la permission `unsafe-eval`. Seul le fichier `ouvrier-javascript-….js` la reçoit (`electron/main.cjs`), et il ne peut joindre aucune adresse. Ne pas renommer ce fichier sans adapter cette règle.
 
 ## Intégration continue et versions
 

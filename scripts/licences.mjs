@@ -18,6 +18,7 @@ const PYODIDE = 'https://github.com/pyodide/pyodide/tree/314.0.8'
 export const COMPOSANTS = [
   ['Monaco Editor', 'MIT', 'https://github.com/microsoft/monaco-editor', npm('monaco-editor', 'LICENSE', 'ThirdPartyNotices.txt')],
   ['Codicons (icônes de Monaco)', 'CC BY 4.0, code sous MIT', 'https://github.com/microsoft/vscode-codicons', ['licences/codicons.txt', 'licences/codicons-code.txt'], 'Copyright (c) Microsoft Corporation. Police livrée sans modification.'],
+  ['Acorn', 'MIT', 'https://github.com/acornjs/acorn', npm('acorn', 'LICENSE')],
   ['DOMPurify', 'Apache 2.0 ou MPL 2.0', 'https://github.com/cure53/DOMPurify', npm('dompurify', 'LICENSE'), '(c) Cure53 and other contributors. Utilisé ici sous Apache 2.0.'],
   ['Marked', 'MIT', 'https://github.com/markedjs/marked', npm('marked', 'LICENSE.md')],
   ['@vscode/diff', 'MIT', 'https://www.npmjs.com/package/@vscode/diff', npm('@vscode/diff', 'LICENSE')],

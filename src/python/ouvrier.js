@@ -1,6 +1,6 @@
 // Python tourne ici, à part de l'écran : un programme qui boucle ne bloque jamais l'application.
 import moteur from './moteur.py?raw'
-import { DEBUT_TOUCHES, TAILLE_REPONSE } from './touches.js'
+import { DEBUT_TOUCHES, TAILLE_REPONSE } from '../touches.js'
 import tortue from './turtle.py?raw'
 import pixel from './pixel.py?raw'
 

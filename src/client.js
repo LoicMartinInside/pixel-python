@@ -1,4 +1,4 @@
-// Pilote l'ouvrier Python depuis l'écran.
+// Pilote depuis l'écran l'ouvrier qui exécute les programmes, quel que soit le langage.
 import { DEBUT_TOUCHES, TAILLE_REPONSE, TOUCHES } from './touches.js'
 
 // Surveillance des boucles infinies : on compte des battements de 250 ms sans pause ni question.
@@ -6,9 +6,10 @@ import { DEBUT_TOUCHES, TAILLE_REPONSE, TOUCHES } from './touches.js'
 const BATTEMENT = 250
 const LIMITE_LANCER = 5_000 / BATTEMENT
 const LIMITE_VERIF = 10_000 / BATTEMENT
-const DELAI_COUPURE = 1_500 / BATTEMENT // si Python n'obéit pas à la demande d'arrêt
+const DELAI_COUPURE = 1_500 / BATTEMENT // si le programme n'obéit pas à la demande d'arrêt
 
-export class Python extends EventTarget {
+export class Moteur extends EventTarget {
+  #creer // fabrique un ouvrier neuf
   #ouvrier
   #tampon
   #vigie
@@ -16,8 +17,9 @@ export class Python extends EventTarget {
   #pret
   #attente = null // { resoudre, minuteur }
 
-  constructor() {
+  constructor(creer) {
     super()
+    this.#creer = creer
     this.#demarrer()
   }
 
@@ -29,11 +31,11 @@ export class Python extends EventTarget {
     this.#tampon = new SharedArrayBuffer(DEBUT_TOUCHES + TOUCHES.length)
     this.#vigie = new Int32Array(new SharedArrayBuffer(4)) // change à chaque attente ; impair = en attente
     this.#interruption = new Uint8Array(new SharedArrayBuffer(1))
-    this.#ouvrier = new Worker(new URL('./ouvrier.js', import.meta.url), { type: 'module' })
+    this.#ouvrier = this.#creer()
     this.#pret = new Promise((ok, echec) => {
       this.#ouvrier.onmessage = ({ data }) => {
         if (data.type === 'pret') ok(), this.#signaler('pret')
-        else if (data.type === 'plantage') this.arreter({ plantage: true }) // Python est cassé : on en prépare un neuf
+        else if (data.type === 'plantage') this.arreter({ plantage: true }) // l'ouvrier est cassé : on en prépare un neuf
         else if (data.type === 'panne') echec(new Error(data.message)), this.#finir({ panne: data.message }), this.#signaler('panne', data)
         else if (data.type === 'fin' || data.type === 'verdict') this.#finir(data)
         else this.#signaler(data.type, data)
@@ -81,7 +83,7 @@ export class Python extends EventTarget {
     })
   }
 
-  // Demande d'abord à Python de s'arrêter (il sait alors dire à quelle ligne), puis coupe s'il n'obéit pas.
+  // Demande d'abord au programme de s'arrêter (il sait alors dire à quelle ligne), puis coupe s'il n'obéit pas.
   #surveiller(limite) {
     let vue = -1, n = 0
     return setInterval(() => {
@@ -123,7 +125,7 @@ export class Python extends EventTarget {
     else Atomics.and(tenues, i, 2)
   }
 
-  // Coupe net le programme en cours, puis prépare un Python tout neuf.
+  // Coupe net le programme en cours, puis prépare un ouvrier tout neuf.
   arreter(resultat = { arrete: true }) {
     if (!this.occupe) return
     this.#ouvrier.terminate()

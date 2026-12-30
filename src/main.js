@@ -4,32 +4,51 @@ import '@fontsource/atkinson-hyperlegible/700.css'
 import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/700.css'
 import './style.css'
-import { lecons, niveaux } from './lecons/index.js'
+import { LANGAGES } from './langages.js'
 import { idMission, manque, nombreOuverts, ouvert, reussiesDans } from './niveaux.js'
 import { Scene, vignette } from './scene.js'
 import { demo, progres } from './progres.js'
-import { Python } from './python/client.js'
+import { Moteur } from './client.js'
 import { Dessin } from './dessin.js'
 import { Ecran } from './ecran.js'
 import { Carnet } from './carnet.js'
-import { AIDE } from './mots.js'
 import { creerEditeur } from './editeur.js'
 
 const app = document.querySelector('#app')
-const python = new Python()
-let etatPython = 'prepare' // prepare | pret | panne
 let quitterVue = () => {}
 
+// Le langage en cours, et ce qui en dépend. Tout change ensemble dans choisirLangage().
+let langue, lecons, niveaux, moteur, carnet
+const outils = {} // par langage : { moteur, etat, carnet }, préparés à la première utilisation
+
 // Le carnet garde la trace des essais. S'il est nouveau, les mots des missions déjà réussies y entrent.
-const carnet = new Carnet(progres.carnet())
-if (!progres.carnet()) {
-  for (const lecon of lecons)
+function ouvrirCarnet(l) {
+  const connu = progres.carnetDe(l.id)
+  const nouveau = new Carnet(connu, l)
+  if (connu) return nouveau
+  for (const lecon of l.lecons)
     lecon.missions.forEach((m, i) => {
       const id = idMission(lecon, i)
-      if (progres.reussie(id)) carnet.collecter(progres.code(id) ?? '', m.depart)
+      if (progres.reussie(id)) nouveau.collecter(progres.code(id) ?? '', m.depart)
     })
-  progres.poserCarnet(carnet.total)
+  progres.poserCarnetDe(l.id, nouveau.total)
+  return nouveau
 }
+
+function preparerOutils(l) {
+  const o = { moteur: new Moteur(l.ouvrier), etat: 'prepare', carnet: ouvrirCarnet(l) } // etat : prepare | pret | panne
+  for (const [evenement, etat] of [['pret', 'pret'], ['redemarre', 'prepare'], ['panne', 'panne']])
+    o.moteur.addEventListener(evenement, () => { o.etat = etat; afficherStatut() })
+  return o
+}
+
+function choisirLangage(id) {
+  moteur?.arreter()
+  langue = LANGAGES[id]
+  ;({ lecons, niveaux } = langue)
+  ;({ moteur, carnet } = outils[id] ??= preparerOutils(langue))
+}
+const langageOuvert = (l) => demo || !l.requis || reussiesDans(LANGAGES.python.niveaux[0], progres.reussie) >= l.requis
 
 const el = (html) => {
   const t = document.createElement('template')
@@ -41,6 +60,15 @@ const brut = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&l
 const LABY = [[0, 0, 400, 50], [0, 250, 400, 50], [0, 0, 50, 300], [350, 0, 50, 200], [120, 100, 50, 150], [240, 50, 50, 130]]
   .map((r) => ['r', ...r, '#14213d']).concat([['c', 85, 90, 24, '#ff5d4d']])
 const VIGNETTES = {
+  'js-afficher': [{ type: 'ecran', mini: true, lignes: ['Bonjour'] }],
+  'js-variables': [{ type: 'boite', nom: 'let', valeur: '5' }],
+  'js-calculs': [{ type: 'jeton', texte: '"3" + 2', genre: 'texte' }, '-80 -80 160 160'],
+  'js-boucle-for': [{ type: 'de', texte: '++' }, '-80 -80 160 160'],
+  'js-boucle-while': [{ type: 'fusee', feu: true }, '-170 -150 340 340'],
+  'js-listes': [{ type: 'wagon', valeur: 'zèbre', numero: 2 }],
+  'js-fonctions': [{ type: 'machine', nom: 'triple' }, '-125 -130 250 230'],
+  'js-grand-jeu': [{ type: 'coffre' }, '-115 -115 230 230'],
+  'js-conditions': [{ type: 'parapluie' }, '-85 -80 170 170'],
   afficher: [{ type: 'ecran', mini: true, lignes: ['Bonjour'] }],
   variables: [{ type: 'boite', nom: 'score', valeur: '5' }],
   calculs: [{ type: 'jeton', texte: '3 + 2', genre: 'nombre' }, '-80 -80 160 160'],
@@ -130,6 +158,7 @@ function carte(choisi) {
         <button class="discret" data-licences>Licences</button>
       </section>
       <div class="monde">
+        <nav class="langages" aria-label="Langages"></nav>
         <nav class="niveaux" aria-label="Niveaux"></nav>
         ${accessible
           ? `<nav class="parcours" style="--rangs:${rangs}" aria-label="Leçons">
@@ -138,6 +167,23 @@ function carte(choisi) {
           : portail(actuel)}
       </div>
     </main>`)
+  for (const l of Object.values(LANGAGES)) {
+    const libre = langageOuvert(l)
+    const b = el(`<button aria-pressed="${l === langue}" class="${libre ? '' : 'verrouille'}">${libre ? '' : CADENAS}${l.nom}</button>`)
+    b.onclick = () => {
+      if (!libre) {
+        const reste = l.requis - reussiesDans(LANGAGES.python.niveaux[0], progres.reussie)
+        vue.querySelector('.langages p')?.remove()
+        return b.after(el(`<p role="status">Réussis encore <b>${pluriel(reste)}</b> du niveau 1 de Python pour l’ouvrir.</p>`))
+      }
+      if (l === langue) return
+      progres.choisirLangage(l.id)
+      choisirLangage(l.id)
+      carte()
+      document.querySelector('.langages [aria-pressed="true"]').focus()
+    }
+    vue.querySelector('.langages').append(b)
+  }
   niveaux.forEach((niveau, n) => {
     const total = niveau.lecons.length * 3
     const libre = estOuvert(n)
@@ -203,7 +249,7 @@ const etoile = (pleine) => `<svg class="etoile ${pleine ? 'pleine' : ''}" viewBo
 function changerVue() {
   quitterVue()
   quitterVue = () => {}
-  python.arreter()
+  moteur.arreter()
 }
 
 function ouvrirLecon(lecon, etape) {
@@ -240,16 +286,14 @@ function ouvrirLecon(lecon, etape) {
 
 function afficherStatut() {
   const s = document.querySelector('[data-python]')
-  if (s) s.textContent = { prepare: 'Python se prépare…', pret: 'Python est prêt', panne: 'Python n’a pas pu démarrer' }[etatPython]
+  if (s) s.textContent = langue.nom + { prepare: ' se prépare…', pret: ' est prêt', panne: ' n’a pas pu démarrer' }[outils[langue.id].etat]
 }
-for (const [evenement, etat] of [['pret', 'pret'], ['redemarre', 'prepare'], ['panne', 'panne']])
-  python.addEventListener(evenement, () => { etatPython = etat; afficherStatut() })
 
 // ───────────── Animation ─────────────
 
 function colorer(ligne) {
   return ligne.replace(
-    /("[^"]*")|\b(from|import|for|in|while|if|elif|else|def|return|and|or|not|with|as|break|True|False)\b|\b(\d+)\b|([&<>])|([^"&<>\w]+|\w+)/g,
+    new RegExp(String.raw`("[^"]*")|\b(${langue.motsCles})\b|\b(\d+)\b|([&<>])|([^"&<>\w]+|\w+)`, 'g'),
     (_, t, m, n, s, r) => (t ? `<i class="t">${brut(t)}</i>` : m ? `<i class="m">${m}</i>` : n ? `<i class="n">${n}</i>` : brut(s ?? r)),
   )
 }
@@ -307,19 +351,10 @@ function decouvrir(contenu, lecon) {
 
 // ───────────── Programmation ─────────────
 
-const DEPART_BAC = `# Ici, tu programmes ce que tu veux !
-from turtle import *
-
-for i in range(36):
-    color("purple")
-    forward(120)
-    left(170)
-`
-
 function programmer(contenu, lecon, i) {
   const mission = lecon?.missions[i]
-  const id = lecon ? idMission(lecon, i) : 'bac-a-sable'
-  const depart = mission?.depart ?? DEPART_BAC
+  const id = lecon ? idMission(lecon, i) : langue.bac.id
+  const depart = mission?.depart ?? langue.bac.depart
   // À droite de l'éditeur : dessin de la tortue, écran de pixel ou fichiers, selon la mission.
   const annexes = [mission?.tortue && 'avec-dessin', mission?.ecran && 'avec-ecran', mission?.fichiers && 'avec-fichiers']
     .filter(Boolean).join(' ')
@@ -333,13 +368,13 @@ function programmer(contenu, lecon, i) {
       <aside class="consigne">
         ${mission
           ? `<h1>${mission.titre}</h1><div class="texte">${mission.consigne}</div>`
-          : '<h1>Le bac à sable</h1><div class="texte">Pas de mission ici : essaie, casse, recommence ! Tu peux dessiner avec la tortue ou inventer un jeu.</div>' + (carnet.total.idee ? `<div class="idee"><b>À essayer</b><p>${carnet.total.idee}</p></div>` : '')}
+          : '<h1>Le bac à sable</h1><div class="texte">Pas de mission ici : essaie, casse, recommence ! ' + langue.bac.texte + '</div>' + (carnet.total.idee ? `<div class="idee"><b>À essayer</b><p>${carnet.total.idee}</p></div>` : '')}
         <div class="avis" aria-live="polite"></div>
         <ol class="indices"></ol>
         ${mission ? '<button data-indice></button>' : ''}
       </aside>
       <div class="editeur">
-        <div class="onglets"><span class="onglet">${mission ? 'mission.py' : 'bac_a_sable.py'}</span>
+        <div class="onglets"><span class="onglet">${mission ? 'mission' : 'bac_a_sable'}.${langue.extension}</span>
           <button data-recommencer title="Remet le programme du début (Ctrl+Z pour annuler)">Recommencer</button>
           <button data-lancer title="Ctrl+Entrée ou F5"></button>
           ${mission ? '<button class="verifier" data-verifier>Vérifier</button>' : ''}
@@ -359,12 +394,13 @@ function programmer(contenu, lecon, i) {
   const avis = $('.avis')
   const dessin = new Dessin($('.tortue'))
   const ecran = new Ecran($('.ecran canvas'), {
-    repondre: (nom) => python.repondre(nom),
-    tenir: (nom, enfoncee) => python.tenir(nom, enfoncee),
+    repondre: (nom) => moteur.repondre(nom),
+    tenir: (nom, enfoncee) => moteur.tenir(nom, enfoncee),
   })
 
   let attente
   const editeur = creerEditeur($('.monaco'), {
+    langue,
     code: progres.code(id) ?? depart,
     surChangement(code) {
       clearTimeout(attente)
@@ -395,7 +431,7 @@ function programmer(contenu, lecon, i) {
     editeur.montrerErreur(e)
   }
 
-  // Messages de Python
+  // Messages du programme
   const surTexte = ({ detail }) => ecrire(detail.texte)
   const surDessins = ({ detail }) => {
     vue.classList.add('avec-dessin')
@@ -410,7 +446,7 @@ function programmer(contenu, lecon, i) {
       const { value } = champ
       champ.remove()
       ecrire(value + '\n', 'saisie')
-      python.repondre(value)
+      moteur.repondre(value)
     }
   }
   let aJoue = false // un programme qui joue un son a bien fait quelque chose
@@ -435,7 +471,7 @@ function programmer(contenu, lecon, i) {
   function montrerFichiers() {
     const noms = Object.keys(progres.fichiers())
     const zone = $('.fichiers > div')
-    if (!mission && noms.length) vue.classList.add('avec-fichiers')
+    if (!mission && langue.ecran && noms.length) vue.classList.add('avec-fichiers')
     zone.replaceChildren(...noms.map((nom) => {
       const d = el('<details><summary></summary><pre></pre><button>Supprimer</button></details>')
       d.querySelector('summary').textContent = nom
@@ -458,13 +494,13 @@ function programmer(contenu, lecon, i) {
     if (!noms.length) zone.append(el('<p>Aucun fichier pour l’instant.</p>'))
   }
   montrerFichiers()
-  python.addEventListener('formes', surFormes)
-  python.addEventListener('touche', surTouche)
-  python.addEventListener('clavier', surClavier)
-  python.addEventListener('fichiers', surFichiers)
-  python.addEventListener('texte', surTexte)
-  python.addEventListener('dessins', surDessins)
-  python.addEventListener('question', surQuestion)
+  moteur.addEventListener('formes', surFormes)
+  moteur.addEventListener('touche', surTouche)
+  moteur.addEventListener('clavier', surClavier)
+  moteur.addEventListener('fichiers', surFichiers)
+  moteur.addEventListener('texte', surTexte)
+  moteur.addEventListener('dessins', surDessins)
+  moteur.addEventListener('question', surQuestion)
 
   const occuper = (oui) => {
     $('[data-lancer]').textContent = oui ? 'Stop' : 'Lancer'
@@ -478,7 +514,7 @@ function programmer(contenu, lecon, i) {
     dessin.effacer()
     ecran.effacer()
     occuper(true)
-    if (etatPython === 'prepare') note('Python se prépare, ça arrive…')
+    if (outils[langue.id].etat === 'prepare') note(`${langue.nom} se prépare, ça arrive…`)
   }
   const inscrire = (code, r) => {
     if (r.panne) return
@@ -491,19 +527,19 @@ function programmer(contenu, lecon, i) {
     if (r.arrete || r.tropLong || r.panne || r.plantage) ecran.taire()
     if (r.arrete) note('Programme arrêté.')
     else if (r.tropLong) note('Ton programme tourne sans s’arrêter. Vérifie que ta boucle a une fin.')
-    else if (r.plantage) note('Ton programme a pris trop de place ou est allé trop loin, et Python s’est arrêté. J’en prépare un neuf : corrige ton programme et réessaie.')
-    else if (r.panne) note(`Python a eu un problème : ${r.panne}. Ferme l’application et relance-la.`)
+    else if (r.plantage) note(`Ton programme a pris trop de place ou est allé trop loin, et ${langue.nom} s’est arrêté. J’en prépare un neuf : corrige ton programme et réessaie.`)
+    else if (r.panne) note(`${langue.nom} a eu un problème : ${r.panne}. Ferme l’application et relance-la.`)
     else return false
     return true
   }
 
   async function lancer() {
-    if (python.occupe) return python.arreter()
+    if (moteur.occupe) return moteur.arreter()
     preparer()
     // Un jeu reçoit le clavier tout de suite, sans perdre le premier appui.
-    if (/\b(appuyee|touche)\(/.test(editeur.code())) surClavier()
+    if (langue.ecran && /\b(appuyee|touche)\(/.test(editeur.code())) surClavier()
     const code = editeur.code()
-    const r = await python.lancer(code, progres.fichiers())
+    const r = await moteur.lancer(code, progres.fichiers())
     inscrire(code, r)
     if (!vue.isConnected) return false
     occuper(false)
@@ -516,20 +552,20 @@ function programmer(contenu, lecon, i) {
   }
 
   async function verifier() {
-    if (python.occupe) return
+    if (moteur.occupe) return
     const code = editeur.code()
     // Avec la tortue, on regarde d'abord le dessin se faire.
     if (mission.tortue) {
       if (!(await lancer())) {
-        if (vue.isConnected && !python.occupe && sortie.querySelector('.erreur')) rater('Ton programme s’est arrêté à cause d’une erreur. Lis le message dans le terminal.')
+        if (vue.isConnected && !moteur.occupe && sortie.querySelector('.erreur')) rater('Ton programme s’est arrêté à cause d’une erreur. Lis le message dans le terminal.')
         return
       }
       $('[data-verifier]').disabled = true
       await dessin.fini()
-      if (!vue.isConnected || python.occupe) return
+      if (!vue.isConnected || moteur.occupe) return
       occuper(true)
     } else preparer()
-    const r = await python.verifier(code, mission.controle)
+    const r = await moteur.verifier(code, mission.controle)
     inscrire(code, r)
     if (!vue.isConnected) return
     occuper(false)
@@ -601,13 +637,13 @@ function programmer(contenu, lecon, i) {
   quitterVue = () => {
     clearTimeout(attente)
     if (editeur.code() !== (progres.code(id) ?? depart)) progres.garderCode(id, editeur.code())
-    python.removeEventListener('formes', surFormes)
-    python.removeEventListener('touche', surTouche)
-    python.removeEventListener('clavier', surClavier)
-    python.removeEventListener('fichiers', surFichiers)
-    python.removeEventListener('texte', surTexte)
-    python.removeEventListener('dessins', surDessins)
-    python.removeEventListener('question', surQuestion)
+    moteur.removeEventListener('formes', surFormes)
+    moteur.removeEventListener('touche', surTouche)
+    moteur.removeEventListener('clavier', surClavier)
+    moteur.removeEventListener('fichiers', surFichiers)
+    moteur.removeEventListener('texte', surTexte)
+    moteur.removeEventListener('dessins', surDessins)
+    moteur.removeEventListener('question', surQuestion)
     dessin.effacer()
     ecran.fermer()
     editeur.fermer()
@@ -639,15 +675,16 @@ function auRevoir() {
   progres.garder()
   const faits = [
     [jour.idees, `idée${s(jour.idees)} testée${s(jour.idees)}`, 'Changer un programme pour voir ce qui se passe, c’est explorer.'],
-    [jour.surprises, `surprise${s(jour.surprises)}`, 'Une erreur, c’est Python qui t’apprend quelque chose.'],
+    [jour.surprises, `surprise${s(jour.surprises)}`, 'Une erreur, c’est l’ordinateur qui t’apprend quelque chose.'],
     [jour.rebonds, `rebond${s(jour.rebonds)}`, 'Après une surprise, tu as cherché, et ça a marché.'],
     [jour.animations.length, `animation${s(jour.animations.length)} regardée${s(jour.animations.length)}`, 'Autant d’idées pour tes prochains programmes.'],
   ].filter(([n]) => n)
   const { nom, pourquoi } = carnet.pouvoir()
-  const reussies = progres.toutesReussies().length
-  const tentees = new Set([...Object.keys(total.tentees), ...progres.toutesReussies()]).size
-  const mots = AIDE.filter(([m]) => total.mots[m])
-  const vues = progres.nombreVues()
+  const faites = lecons.flatMap((l) => l.missions.map((_, i) => idMission(l, i))).filter(progres.reussie)
+  const reussies = faites.length
+  const tentees = new Set([...Object.keys(total.tentees), ...faites]).size
+  const mots = langue.mots.filter(([m]) => total.mots[m])
+  const vues = lecons.filter((l) => progres.vue(l.id)).length
   const bilan = [
     [total.idees, `idée${s(total.idees)} testée${s(total.idees)}`],
     [tentees, `mission${s(tentees)} tentée${s(tentees)}${reussies ? ` (dont ${reussies} réussie${s(reussies)})` : ''}`],
@@ -667,7 +704,7 @@ function auRevoir() {
         <h2>Ton carnet d’exploration</h2>
         ${faits.length ? `<ul class="faits">${faits.map(([n, quoi, texte]) => `<li><b>${n}</b><div><strong>${quoi}</strong><p>${texte}</p></div></li>`).join('')}</ul>` : ''}
         <div class="collection">
-          <h3>${mots.length ? `Ta collection : ${mots.length} mot${s(mots.length)} de Python` : 'Ta collection de mots Python'}</h3>
+          <h3>${mots.length ? `Ta collection : ${mots.length} mot${s(mots.length)} de ${langue.nom}` : `Ta collection de mots ${langue.nom}`}</h3>
           ${mots.length
             ? `<p class="mots">${mots.map(([m, , aide]) => `<span class="${jour.nouveaux.includes(m) ? 'nouveau' : ''}" title="${aide.replaceAll('"', '&quot;')}">${m}</span>`).join('')}</p>
               ${jour.nouveaux.length ? `<small>En jaune : ${jour.nouveaux.length === 1 ? 'le mot découvert' : `les ${jour.nouveaux.length} mots découverts`} aujourd’hui.</small>` : ''}`
@@ -703,4 +740,5 @@ function confettis() {
 
 // La dernière frappe est enregistrée même si on ferme la fenêtre aussitôt.
 addEventListener('pagehide', () => quitterVue())
+choisirLangage(LANGAGES[progres.langage()] && langageOuvert(LANGAGES[progres.langage()]) ? progres.langage() : 'python')
 carte()

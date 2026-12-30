@@ -33,6 +33,10 @@ const CSP = [
   "object-src 'none'",
   "base-uri 'none'",
 ].join('; ')
+// L'ouvrier JavaScript exécute les programmes de l'enfant : lui seul a droit à « unsafe-eval »,
+// et en échange il ne peut joindre aucune adresse.
+const CSP_JAVASCRIPT = "default-src 'none'; script-src 'self' 'unsafe-eval'"
+const estOuvrierJavascript = (fichier) => /^ouvrier-javascript-[\w-]+\.js$/.test(path.basename(fichier))
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -48,7 +52,7 @@ async function servir(requete) {
         'Content-Type': TYPES[path.extname(fichier)] ?? 'application/octet-stream',
         'Cross-Origin-Opener-Policy': 'same-origin',
         'Cross-Origin-Embedder-Policy': 'require-corp',
-        'Content-Security-Policy': CSP,
+        'Content-Security-Policy': estOuvrierJavascript(fichier) ? CSP_JAVASCRIPT : CSP,
       },
     })
   } catch {
