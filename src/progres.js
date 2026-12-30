@@ -14,10 +14,15 @@ const garder = () => reserve.setItem(CLE, JSON.stringify(donnees))
 
 export const progres = {
   garder,
-  toutesReussies: () => Object.keys(donnees.reussies),
-  nombreVues: () => Object.keys(donnees.vues).length,
-  carnet: () => donnees.carnet,
-  poserCarnet(carnet) { donnees.carnet = carnet; garder() },
+  // Le carnet de Python garde sa place d'origine : les anciennes sauvegardes restent valables.
+  carnetDe: (langage) => (langage === 'python' ? donnees.carnet : donnees.carnets?.[langage]),
+  poserCarnetDe(langage, carnet) {
+    if (langage === 'python') donnees.carnet = carnet
+    else donnees.carnets = { ...donnees.carnets, [langage]: carnet }
+    garder()
+  },
+  langage: () => donnees.langage ?? 'python',
+  choisirLangage(langage) { donnees.langage = langage; garder() },
   code: (id) => donnees.codes[id],
   garderCode(id, code) { donnees.codes[id] = code; garder() },
   reussie: (id) => !!donnees.reussies[id],

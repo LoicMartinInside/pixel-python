@@ -1,12 +1,11 @@
 // Carnet d'exploration : il compte ce que l'enfant essaie, pas seulement ce qu'il réussit.
 import { AIDE } from './mots.js'
 
-const MOTS = new Set(AIDE.map(([m]) => m))
-
-// Mots de Python présents dans un programme, hors textes et commentaires.
-export function motsDe(code) {
-  const nu = code.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#.*/g, ' ')
-  return new Set((nu.match(/[^\W\d]\w*/gu) ?? []).filter((m) => MOTS.has(m)))
+// Mots du langage présents dans un programme, hors textes et commentaires.
+export function motsDe(code, { mots = AIDE, commentaire = '#' } = {}) {
+  const connus = new Set(mots.map(([m]) => m))
+  const nu = code.replace(new RegExp(String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|${commentaire}.*`, 'g'), ' ')
+  return new Set((nu.match(/console\.log|[^\W\d]\w*/gu) ?? []).filter((m) => connus.has(m)))
 }
 
 // Des expériences à tenter, de la plus simple à la plus avancée. `mots` : ce qu'il faut déjà avoir utilisé.
@@ -39,13 +38,15 @@ export class Carnet {
   #surpris = new Set() // missions où la dernière idée a donné une erreur
   jour = { idees: 0, surprises: 0, rebonds: 0, libres: 0, nouveaux: [], animations: [] }
 
-  constructor(total) {
+  // `langue` : ses mots, son signe de commentaire et ses idées (src/langages.js). Python par défaut.
+  constructor(total, langue = {}) {
+    this.langue = { idees: IDEES, ...langue }
     this.total = Object.assign(total ?? {}, { ...structuredClone(NEUF), ...total })
   }
 
   collecter(code, depart = '') {
-    const donnes = motsDe(depart) // les mots fournis avec la mission ne comptent pas
-    const nouveaux = [...motsDe(code)].filter((m) => !donnes.has(m) && !this.total.mots[m])
+    const donnes = motsDe(depart, this.langue) // les mots fournis avec la mission ne comptent pas
+    const nouveaux = [...motsDe(code, this.langue)].filter((m) => !donnes.has(m) && !this.total.mots[m])
     nouveaux.forEach((m) => { this.total.mots[m] = true })
     return nouveaux
   }
@@ -89,6 +90,7 @@ export class Carnet {
   // Choisit l'expérience la plus avancée parmi celles que l'enfant peut faire et n'a pas encore vues.
   proposer() {
     const t = this.total
+    const { idees: IDEES } = this.langue
     const possibles = IDEES.map((_, i) => i).filter((i) => IDEES[i].mots.every((m) => t.mots[m])).reverse()
     let i = possibles.find((i) => !t.proposees.includes(i))
     if (i === undefined) {

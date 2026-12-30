@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 
-const TESTS = ['app.test', 'niveau3.app', 'niveau4.app', 'demo.app', 'carnet.app']
+const TESTS = ['app.test', 'niveau3.app', 'niveau4.app', 'demo.app', 'carnet.app', 'javascript.app']
 let echecs = 0
 for (const t of TESTS) {
   const r = spawnSync(process.execPath, ['--experimental-websocket', path.join(import.meta.dirname, t + '.mjs')], { encoding: 'utf8', timeout: 240_000 })

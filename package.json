@@ -25,7 +25,7 @@
     "dev": "npm run preparer && vite",
     "build": "npm run preparer && vite build",
     "start": "npm run build && electron .",
-    "test": "node --test tests/missions.test.mjs tests/niveaux.test.mjs tests/carnet.test.mjs tests/licences.test.mjs",
+    "test": "node --test tests/missions.test.mjs tests/niveaux.test.mjs tests/carnet.test.mjs tests/licences.test.mjs tests/javascript.test.mjs",
     "test:app": "node tests/app.mjs",
     "dist:linux": "npm run build && electron-builder --linux",
     "dist:windows": "npm run build && electron-builder --win",
